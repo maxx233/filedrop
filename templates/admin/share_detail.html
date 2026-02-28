@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Share {{ share.id }} — FileDrop{% endblock %}
+{% block body %}
+<div class="max-w-2xl mx-auto px-4 py-8">
+    <a href="/admin" class="text-blue-600 hover:underline text-sm">&larr; Back</a>
+
+    <div class="flex justify-between items-start mt-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-bold">Share: <span class="font-mono">{{ share.id }}</span></h1>
+            <span class="px-2 py-1 rounded text-xs font-medium mt-1 inline-block
+                {% if share.type == 'download' %}bg-green-100 text-green-700{% else %}bg-purple-100 text-purple-700{% endif %}">
+                {{ share.type }}
+            </span>
+        </div>
+        <form method="POST" action="/admin/shares/{{ share.id }}/delete">
+            <button class="bg-red-600 text-white px-3 py-1 rounded text-sm hover:bg-red-700 transition"
+                    onclick="return confirm('Delete this share and all its files?')">Delete</button>
+        </form>
+    </div>
+
+    <!-- Public link -->
+    <div class="bg-blue-50 border border-blue-200 rounded p-4 mb-6">
+        <p class="text-sm font-medium text-blue-800 mb-1">Public Link</p>
+        <code class="text-sm break-all select-all">{{ base_url }}/s/{{ share.id }}</code>
+    </div>
+
+    <!-- Edit form -->
+    <form method="POST" action="/admin/shares/{{ share.id }}" class="bg-white rounded-lg shadow p-6 space-y-4 mb-6">
+        <div>
+            <label class="block text-sm font-medium mb-1">Recipient</label>
+            <input type="text" name="recipient" value="{{ share.recipient }}"
+                   class="w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+            <label class="block text-sm font-medium mb-1">Description</label>
+            <textarea name="description" rows="2"
+                      class="w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">{{ share.description }}</textarea>
+        </div>
+        <div>
+            <label class="block text-sm font-medium mb-1">New Access Code (leave blank to keep current)</label>
+            <input type="text" name="access_code"
+                   class="w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+            <label class="block text-sm font-medium mb-1">Expires</label>
+            <div class="flex gap-2">
+                <input type="datetime-local" name="expires_at"
+                       value="{{ expires_local }}"
+                       class="flex-1 border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <select name="expires_tz" class="border rounded px-2 py-2 text-sm">
+                    <option value="America/New_York" {{ 'selected' if expires_tz == 'America/New_York' }}>Eastern</option>
+                    <option value="America/Chicago" {{ 'selected' if expires_tz == 'America/Chicago' }}>Central</option>
+                    <option value="America/Denver" {{ 'selected' if expires_tz == 'America/Denver' }}>Mountain</option>
+                    <option value="America/Los_Angeles" {{ 'selected' if expires_tz == 'America/Los_Angeles' }}>Pacific</option>
+                    <option value="UTC" {{ 'selected' if expires_tz == 'UTC' }}>UTC</option>
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition text-sm">
+            Save Changes
+        </button>
+    </form>
+
+    <!-- Files -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-bold">Files</h2>
+            {% if files %}
+            <div class="flex items-center gap-2 text-xs text-gray-500">
+                <span>Sort:</span>
+                <a href="?sort=name" class="{% if sort != 'time' %}text-blue-600 font-medium{% else %}hover:text-gray-700{% endif %}">Name</a>
+                <span>/</span>
+                <a href="?sort=time" class="{% if sort == 'time' %}text-blue-600 font-medium{% else %}hover:text-gray-700{% endif %}">Upload time</a>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if files %}
+        <ul class="divide-y mb-4">
+            {% for file in files %}
+            <li class="py-3">
+                <div class="flex justify-between items-center">
+                    <div class="min-w-0 flex-1">
+                        <span class="font-medium">{{ file.filename }}</span>
+                        <span class="text-gray-400 text-xs ml-2">{{ "%.1f"|format(file.size / 1048576) }} MB</span>
+                        <span class="text-gray-300 text-xs ml-2">{{ file.uploaded_at[:16].replace('T', ' ') }}</span>
+                    </div>
+                    <div class="flex items-center gap-3 ml-3 shrink-0">
+                        <a href="/admin/shares/{{ share.id }}/download?file_id={{ file.id }}"
+                           class="text-blue-600 hover:text-blue-800 text-sm">Download</a>
+                        <form method="POST" action="/admin/shares/{{ share.id }}/files/{{ file.id }}/delete">
+                            <button class="text-red-600 hover:text-red-800 text-sm"
+                                    onclick="return confirm('Delete this file?')">Remove</button>
+                        </form>
+                    </div>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+
+        {% if files|length > 1 %}
+        <a href="/admin/shares/{{ share.id }}/download"
+           class="inline-block bg-gray-800 text-white px-4 py-2 rounded text-sm hover:bg-gray-900 transition mb-4">
+            Download All as ZIP
+        </a>
+        {% endif %}
+        {% else %}
+        <p class="text-gray-500 mb-4">No files yet.</p>
+        {% endif %}
+
+        <div {% if files %}class="pt-4 border-t"{% endif %}>
+            <label class="block text-sm font-medium mb-2">Upload Files</label>
+            <div id="drop-zone"
+                 class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 transition mb-3">
+                <p class="text-gray-500 text-sm mb-1">Drag & drop files here</p>
+                <p class="text-gray-400 text-xs">or click to browse</p>
+                <input type="file" id="file-input" multiple class="hidden">
+            </div>
+            <div id="file-list" class="space-y-2 mb-3"></div>
+            <button id="upload-btn" class="w-full bg-gray-800 text-white py-2 rounded text-sm hover:bg-gray-900 transition hidden">
+                Upload Files
+            </button>
+            <div id="overall-progress" class="mt-3 hidden">
+                <div class="flex justify-between text-xs text-gray-500 mb-1">
+                    <span>Overall</span>
+                    <span id="overall-pct">0%</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                    <div id="overall-bar" class="bg-blue-600 h-2 rounded-full transition-all" style="width: 0%"></div>
+                </div>
+            </div>
+            <div id="upload-status" class="text-sm text-center mt-3 hidden"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>const UPLOAD_BASE_URL = "/admin/shares/{{ share.id }}";</script>
+<script src="/static/upload.js?v=2"></script>
+{% endblock %}

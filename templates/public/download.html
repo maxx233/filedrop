@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Download — FileDrop{% endblock %}
+{% block body %}
+<div class="flex items-center justify-center min-h-screen">
+    <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
+        <h1 class="text-xl font-bold mb-1">Files for you</h1>
+        {% if share.recipient %}
+        <p class="text-gray-500 text-sm mb-1">For: {{ share.recipient }}</p>
+        {% endif %}
+        {% if share.description %}
+        <div class="text-gray-500 text-sm mb-4 prose prose-sm prose-gray max-w-none" id="desc"></div>
+        {% else %}
+        <div class="mb-4"></div>
+        {% endif %}
+
+        {% if files|length == 0 %}
+        <p class="text-gray-500">No files available yet.</p>
+        {% else %}
+        <ul class="divide-y mb-6">
+            {% for file in files %}
+            <li class="flex justify-between items-center py-3">
+                <div>
+                    <span class="font-medium text-sm">{{ file.filename }}</span>
+                    <span class="text-gray-400 text-xs ml-1">{{ "%.1f"|format(file.size / 1048576) }} MB</span>
+                </div>
+                <a href="/s/{{ share.id }}/download?file_id={{ file.id }}"
+                   class="text-blue-600 hover:underline text-sm">Download</a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% if files|length > 1 %}
+        <a href="/s/{{ share.id }}/download"
+           class="block text-center bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition text-sm">
+            Download All as ZIP
+        </a>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if share.description %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>document.getElementById("desc").innerHTML = marked.parse({{ share.description | tojson }});</script>
+{% endif %}
+{% endblock %}

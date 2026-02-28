@@ -646,7 +646,11 @@ def _serve_download(share: dict, file_id: int | None = None):
             while chunk := tmp.read(65536):
                 yield chunk
 
-    zip_name = f"filedrop-{share_id}.zip"
+    if share["type"] == "download":
+        label = share.get("created_by") or share_id
+    else:
+        label = share.get("recipient") or share_id
+    zip_name = f"Files from {label}.zip"
     return StreamingResponse(
         generate_zip(),
         media_type="application/zip",
@@ -753,7 +757,9 @@ async def upload_complete(request: Request, share_id: str):
 
     # Notify
     webhook = _get_share_webhook(share)
-    notified = discord.send_notification(webhook, share, "upload", f"File: {filename} ({format_size(total_size)})")
+    share_link = f"{config.BASE_URL}/admin/shares/{share_id}"
+    detail = f"File: {filename} ({format_size(total_size)})\n[View share]({share_link})"
+    notified = discord.send_notification(webhook, share, "upload", detail)
     if notified:
         database.update_share_notification_time(share_id)
 

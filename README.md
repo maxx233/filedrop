@@ -35,10 +35,10 @@ cp .env.example .env
 
 ```bash
 # Development
-uvicorn main:app --reload --port 3000
+uvicorn main:app --reload --port <port number, ex:3000>
 
 # Production
-uvicorn main:app --host 127.0.0.1 --port 3000 --workers 1
+uvicorn main:app --host <IP addr/hostname, ex: 127.0.0.1> --port <port number, ex:3000> --workers 1
 ```
 
 On first run, the database and data directories are created automatically. Log in with `admin` / `admin`, then create a real user account to disable the default one.
@@ -54,7 +54,13 @@ All configuration is via environment variables (`.env` file):
 
 Discord webhook URLs are configured per-user in the profile settings, not in `.env`.
 
-## Deployment with systemd
+## Production Deployment
+
+FileDrop uses **Uvicorn** as the ASGI app server and **Caddy** as a reverse proxy for HTTPS.
+
+### 1. Uvicorn (app server)
+
+Uvicorn is included in `requirements.txt`. Run it as a systemd service so it starts on boot and restarts on failure.
 
 Create `/etc/systemd/system/filedrop.service`:
 
@@ -77,7 +83,31 @@ WantedBy=multi-user.target
 sudo systemctl enable --now filedrop.service
 ```
 
-Put a reverse proxy (Caddy, nginx) in front to handle HTTPS.
+Uvicorn listens on `127.0.0.1:3000` (localhost only) — Caddy handles external traffic.
+
+### 2. Caddy (reverse proxy + HTTPS)
+
+[Caddy](https://caddyserver.com/docs/install) automatically provisions and renews TLS certificates via Let's Encrypt.
+
+Install Caddy ([instructions](https://caddyserver.com/docs/install)), then edit `/etc/caddy/Caddyfile`:
+
+```
+your-domain.com {
+    reverse_proxy localhost:3000
+}
+```
+
+```bash
+sudo systemctl reload caddy
+```
+
+That's it — Caddy handles HTTPS, certificate renewal, and proxying to Uvicorn. If you don't have a domain, you can use `:80` instead for plain HTTP:
+
+```
+:80 {
+    reverse_proxy localhost:3000
+}
+```
 
 ## User Roles
 

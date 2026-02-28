@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'editor' CHECK(role IN ('admin', 'editor')),
     is_bootstrap INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    discord_webhook_url TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS shares (
@@ -106,12 +107,12 @@ def list_users() -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def create_user(username: str, password_hash: str, role: str) -> int:
+def create_user(username: str, password_hash: str, role: str, discord_webhook_url: str = "") -> int:
     now = datetime.now(timezone.utc).isoformat()
     conn = get_db()
     cursor = conn.execute(
-        "INSERT INTO users (username, password_hash, role, is_bootstrap, created_at) VALUES (?, ?, ?, 0, ?)",
-        (username, password_hash, role, now)
+        "INSERT INTO users (username, password_hash, role, is_bootstrap, created_at, discord_webhook_url) VALUES (?, ?, ?, 0, ?, ?)",
+        (username, password_hash, role, now, discord_webhook_url)
     )
     user_id = cursor.lastrowid
     # Remove bootstrap user now that a real user exists
@@ -121,7 +122,8 @@ def create_user(username: str, password_hash: str, role: str) -> int:
     return user_id
 
 
-def update_user(user_id: int, username: str | None = None, password_hash: str | None = None, role: str | None = None):
+def update_user(user_id: int, username: str | None = None, password_hash: str | None = None,
+                role: str | None = None, discord_webhook_url: str | None = None):
     conn = get_db()
     if username is not None:
         conn.execute("UPDATE users SET username = ? WHERE id = ?", (username, user_id))
@@ -129,6 +131,8 @@ def update_user(user_id: int, username: str | None = None, password_hash: str | 
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, user_id))
     if role is not None:
         conn.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+    if discord_webhook_url is not None:
+        conn.execute("UPDATE users SET discord_webhook_url = ? WHERE id = ?", (discord_webhook_url, user_id))
     conn.commit()
     conn.close()
 

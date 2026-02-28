@@ -10,7 +10,7 @@ A self-hosted file sharing app. Create secure download and upload links with opt
 - **Expiration** — shares can auto-expire at a specified date/time (timezone-aware)
 - **Chunked uploads** — reliable uploads up to 3GB with progress tracking
 - **Multi-user** — admin and editor roles; editors only see their own shares
-- **Discord notifications** — get notified when someone visits, downloads, or uploads (rate-limited)
+- **Discord notifications** — each user can set their own webhook URL to get notified when someone visits, downloads, or uploads (rate-limited)
 - **ZIP downloads** — download all files in a share as a single ZIP
 - **Bootstrap admin** — fresh installs start with a default admin/admin account that auto-disables when you create a real user
 
@@ -28,7 +28,7 @@ python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env with your SECRET_KEY, BASE_URL, and optional DISCORD_WEBHOOK_URL
+# Edit .env with your SECRET_KEY and BASE_URL
 ```
 
 ## Running
@@ -50,8 +50,9 @@ All configuration is via environment variables (`.env` file):
 | Variable | Description | Default |
 |---|---|---|
 | `SECRET_KEY` | Session signing key | `change-me-in-production` |
-| `DISCORD_WEBHOOK_URL` | Discord webhook for notifications | _(empty, disabled)_ |
 | `BASE_URL` | Public URL for share links | `http://localhost:3000` |
+
+Discord webhook URLs are configured per-user in the profile settings, not in `.env`.
 
 ## Deployment with systemd
 
@@ -88,7 +89,7 @@ Put a reverse proxy (Caddy, nginx) in front to handle HTTPS.
 1. Log in at `/login`
 2. Create a share from the dashboard (download or upload type)
 3. Send the public link (`/s/{share_id}`) to the recipient
-4. Monitor visits and downloads via Discord notifications
+4. Optionally set a Discord webhook URL in your profile for notifications
 
 ## License
 

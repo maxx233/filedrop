@@ -110,6 +110,17 @@ def can_access_share(user: dict, share: dict) -> bool:
     return share.get("created_by") == user["username"]
 
 
+def _get_share_webhook(share: dict) -> str:
+    """Look up the Discord webhook URL for the user who created a share."""
+    created_by = share.get("created_by")
+    if not created_by:
+        return ""
+    owner = database.get_user_by_username(created_by)
+    if not owner:
+        return ""
+    return owner.get("discord_webhook_url", "")
+
+
 # --- Shared helpers ---
 
 def is_expired(share: dict) -> bool:
@@ -242,6 +253,7 @@ def admin_create_user(
     username: str = Form(...),
     password: str = Form(...),
     role: str = Form("editor"),
+    discord_webhook_url: str = Form(""),
 ):
     user = require_admin(request)
     username = username.strip().lower()
@@ -257,7 +269,7 @@ def admin_create_user(
             "request": request, "user": user, "edit_user": None, "error": "Username already exists",
         })
     pw_hash = auth.hash_password(password)
-    database.create_user(username, pw_hash, role)
+    database.create_user(username, pw_hash, role, discord_webhook_url=discord_webhook_url.strip())
     return RedirectResponse("/admin/users", status_code=303)
 
 
@@ -279,6 +291,7 @@ def admin_update_user(
     username: str = Form(...),
     password: str = Form(""),
     role: str = Form("editor"),
+    discord_webhook_url: str = Form(""),
 ):
     user = require_admin(request)
     edit_user = database.get_user(user_id)
@@ -294,7 +307,8 @@ def admin_update_user(
             "request": request, "user": user, "edit_user": edit_user, "error": "Username already taken",
         })
     pw_hash = auth.hash_password(password) if password else None
-    database.update_user(user_id, username=username, password_hash=pw_hash, role=role)
+    database.update_user(user_id, username=username, password_hash=pw_hash, role=role,
+                         discord_webhook_url=discord_webhook_url.strip())
     return RedirectResponse("/admin/users", status_code=303)
 
 
@@ -304,6 +318,33 @@ def admin_delete_user(request: Request, user_id: int):
     if not database.delete_user(user_id):
         raise HTTPException(400, "Cannot delete the last admin user")
     return RedirectResponse("/admin/users", status_code=303)
+
+
+# --- Profile routes ---
+
+@app.get("/admin/profile", response_class=HTMLResponse)
+def admin_profile(request: Request):
+    user = require_auth(request)
+    return templates.TemplateResponse("admin/profile.html", {
+        "request": request, "user": user, "success": None, "error": None,
+    })
+
+
+@app.post("/admin/profile", response_class=HTMLResponse)
+def admin_profile_update(
+    request: Request,
+    password: str = Form(""),
+    discord_webhook_url: str = Form(""),
+):
+    user = require_auth(request)
+    pw_hash = auth.hash_password(password) if password else None
+    database.update_user(user["id"], password_hash=pw_hash,
+                         discord_webhook_url=discord_webhook_url.strip())
+    # Re-fetch user to show updated values
+    user = database.get_user(user["id"])
+    return templates.TemplateResponse("admin/profile.html", {
+        "request": request, "user": user, "success": "Profile updated", "error": None,
+    })
 
 
 # --- Share routes ---
@@ -511,7 +552,8 @@ def public_share(request: Request, share_id: str):
 
     # Notify on first visit
     if not share["notified_visit"]:
-        notified = discord.send_notification(share, "visit")
+        webhook = _get_share_webhook(share)
+        notified = discord.send_notification(webhook, share, "visit")
         if notified:
             database.mark_share_visited(share_id)
 
@@ -565,7 +607,8 @@ def public_download(request: Request, share_id: str, file_id: int | None = None)
         raise HTTPException(403)
 
     # Notify
-    notified = discord.send_notification(share, "download")
+    webhook = _get_share_webhook(share)
+    notified = discord.send_notification(webhook, share, "download")
     if notified:
         database.update_share_notification_time(share_id)
 
@@ -709,7 +752,8 @@ async def upload_complete(request: Request, share_id: str):
     file_id = database.add_file(share_id, filename, stored, total_size)
 
     # Notify
-    notified = discord.send_notification(share, "upload", f"File: {filename} ({format_size(total_size)})")
+    webhook = _get_share_webhook(share)
+    notified = discord.send_notification(webhook, share, "upload", f"File: {filename} ({format_size(total_size)})")
     if notified:
         database.update_share_notification_time(share_id)
 

@@ -1,12 +1,10 @@
 import httpx
 from datetime import datetime, timezone
 
-from config import DISCORD_WEBHOOK_URL
 
-
-def _should_notify(share: dict, event_type: str) -> bool:
+def _should_notify(webhook_url: str, share: dict, event_type: str) -> bool:
     """Rate limit: first visit always notifies. Downloads/uploads notify at most once per hour."""
-    if not DISCORD_WEBHOOK_URL:
+    if not webhook_url:
         return False
 
     if event_type == "visit" and not share["notified_visit"]:
@@ -23,8 +21,8 @@ def _should_notify(share: dict, event_type: str) -> bool:
     return False
 
 
-def send_notification(share: dict, event_type: str, detail: str = ""):
-    if not _should_notify(share, event_type):
+def send_notification(webhook_url: str, share: dict, event_type: str, detail: str = ""):
+    if not _should_notify(webhook_url, share, event_type):
         return False
 
     recipient = share.get("recipient") or "Unknown"
@@ -39,7 +37,7 @@ def send_notification(share: dict, event_type: str, detail: str = ""):
         message += f"{detail}\n"
 
     try:
-        httpx.post(DISCORD_WEBHOOK_URL, json={"content": message}, timeout=5)
+        httpx.post(webhook_url, json={"content": message}, timeout=5)
     except Exception:
         pass
 

@@ -9,7 +9,6 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "change-me-in-production")
-DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000")
 
 CHUNK_SIZE = 5 * 1024 * 1024  # 5MB chunks

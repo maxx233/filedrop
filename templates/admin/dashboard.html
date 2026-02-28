@@ -11,6 +11,7 @@
                     {{ user.role }}
                 </span>
             </span>
+            <a href="/admin/profile" class="text-gray-600 hover:text-gray-800 text-sm px-3 py-2">Profile</a>
             {% if user.role == 'admin' %}
             <a href="/admin/users" class="text-gray-600 hover:text-gray-800 text-sm px-3 py-2">Users</a>
             {% endif %}
